@@ -55,7 +55,7 @@
     "@typescript-eslint/eslint-plugin": "^8.20.0",
     "@typescript-eslint/parser": "^8.20.0",
     "autoprefixer": "^10.4.21",
-    "cssnano": "^7.0.7",
+    "cssnano": "^10.1.1",
     "del": "^8.0.0",
     "dotenv": "^16.5.0",
     "eslint": "^9.28.0",
