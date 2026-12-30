@@ -8,7 +8,7 @@ import buffer from "vinyl-buffer";
 import rollupStream from "@rollup/stream";
 import { babel as rollupBabel } from "@rollup/plugin-babel";
 import commonjs from "@rollup/plugin-commonjs";
-import { eslint } from "rollup-plugin-eslint";
+import { ESLint } from "eslint";
 import { nodeResolve } from "@rollup/plugin-node-resolve";
 import typescript from "@rollup/plugin-typescript";
 import terser from "gulp-terser";
@@ -35,6 +35,32 @@ const writefile = util.promisify(fs.writeFile);
 
 let cache;
 
+// Lints each source module as it passes through Rollup, failing the build on errors.
+const lint = () => {
+  const eslint = new ESLint();
+  return {
+    name: "lint",
+    async transform(code, id) {
+      // Skip Rollup's virtual modules, dependencies and anything the ESLint config doesn't cover
+      if (
+        id.startsWith("\0") ||
+        id.includes("node_modules") ||
+        !(await eslint.calculateConfigForFile(id))
+      ) {
+        return null;
+      }
+      const results = await eslint.lintText(code, { filePath: id });
+      const formatter = await eslint.loadFormatter("stylish");
+      const output = await formatter.format(results);
+      if (output) console.log(output);
+      if (results.some((result) => result.errorCount > 0)) {
+        throw new Error("Linting errors were found");
+      }
+      return null;
+    },
+  };
+};
+
 const rollupConfig = (inputFile, sourcemaps = false) => {
   return {
     input: inputFile,
@@ -48,7 +74,7 @@ const rollupConfig = (inputFile, sourcemaps = false) => {
         tsconfig: "./tsconfig.json",
         declaration: false,
       }),
-      eslint({ throwOnError: true }),
+      lint(),
       rollupBabel({ 
         babelHelpers: "bundled",
         extensions: [".js", ".ts"],
